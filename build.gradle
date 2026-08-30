@@ -193,6 +193,7 @@ sourceSets {
 }
 
 tasks.withType(Jar).configureEach {
+    from 'LICENSE.txt'
     exclude '.cache'
 }
 
