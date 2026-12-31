@@ -19,6 +19,7 @@
 package dev.marblegate.letemburn.gametest;
 
 import static dev.ryanhcode.sable.neoforge.gametest.SableTestHelper.absolutePosition;
+import static dev.ryanhcode.sable.neoforge.gametest.SableTestHelper.spawnSingleBlockSubLevel;
 import static dev.ryanhcode.sable.neoforge.gametest.SableTestHelper.spawnSubLevel;
 
 import dev.marblegate.letemburn.LetEmBurn;
@@ -28,8 +29,12 @@ import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.util.concurrent.atomic.AtomicBoolean;
+import mekanism.api.chemical.ChemicalStack;
+import mekanism.api.radiation.IRadiationManager;
+import mekanism.api.radiation.IRadiationSource;
 import mekanism.common.attachments.BlockData;
 import mekanism.common.registries.MekanismBlocks;
+import mekanism.common.registries.MekanismChemicals;
 import mekanism.common.registries.MekanismDataComponents;
 import mekanism.common.tile.TileEntityCardboardBox;
 import net.minecraft.core.BlockPos;
@@ -38,6 +43,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.CommonLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
@@ -48,6 +54,41 @@ import org.joml.Vector3d;
 @PrefixGameTestTemplate(false)
 public final class MekanismPayloadGameTests {
     private MekanismPayloadGameTests() {}
+
+    @GameTest(templateNamespace = LetEmBurn.MOD_ID, template = "bootstrap", timeoutTicks = 20)
+    public static void nuclearWasteLeaksAtTheProjectedPosition(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vector3d center = absolutePosition(helper, new Vector3d(5.5D, 6.5D, 5.5D));
+        ServerSubLevel subLevel = spawnSingleBlockSubLevel(
+                LetEmBurnGameTests.requireContainer(helper), center, Blocks.IRON_BLOCK.defaultBlockState());
+        BlockPos local = subLevel.getPlot().getCenterBlock();
+        BlockPos global = BlockPos.containing(center.x, center.y, center.z);
+        IRadiationManager manager = IRadiationManager.INSTANCE;
+        ChemicalStack waste = MekanismChemicals.NUCLEAR_WASTE.asStack(1000);
+        double dose = waste.getRadioactivity();
+        try {
+            if (!manager.dumpRadiation(level, local, waste) || radiationAt(level, global) != dose
+                    || radiationAt(level, local) != 0.0D) {
+                helper.fail("Nuclear waste did not create exactly its native radiation at the projected position");
+            }
+            manager.radiate(level, global, dose);
+            if (radiationAt(level, global) != 2.0D * dose) {
+                helper.fail("World-space radiation did not accumulate at the existing leak");
+            }
+        } finally {
+            manager.removeRadiationSource(level, local);
+            manager.removeRadiationSource(level, global);
+        }
+        helper.succeed();
+    }
+
+    private static double radiationAt(ServerLevel level, BlockPos position) {
+        return IRadiationManager.INSTANCE.getRadiationSources(level, position.getX() >> 4, position.getZ() >> 4)
+                .stream()
+                .filter(source -> position.equals(source.getPosition()))
+                .mapToDouble(IRadiationSource::getMagnitude)
+                .sum();
+    }
 
     @GameTest(templateNamespace = LetEmBurn.MOD_ID, template = "bootstrap", timeoutTicks = 20)
     public static void recursiveCardboardEnvelopeHonorsDepthLimit(GameTestHelper helper) {

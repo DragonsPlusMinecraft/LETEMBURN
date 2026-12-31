@@ -4,7 +4,8 @@
   "plugin": "dev.marblegate.letemburn.mixin.MixinConfigPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "BlockCardboardBoxMixin"
+    "BlockCardboardBoxMixin",
+    "RadiationManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
