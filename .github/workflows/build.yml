@@ -24,8 +24,11 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build
-        run: ./gradlew build
+      - name: Build and run the full GameTest suite
+        run: ./gradlew build runGameTestServer -Pgame_test_run_id=ci
+
+      - name: Run GameTests without optional integrations
+        run: ./gradlew runGameTestServer -Pcompat_runtime=minimal -Pgame_test_run_id=ci
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

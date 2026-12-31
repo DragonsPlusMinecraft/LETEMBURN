@@ -516,6 +516,19 @@ tasks.named('processGameTestResources').configure {
     dependsOn generateGameTestStructures
 }
 
+tasks.named('runGameTestServer', JavaExec).configure {
+    doFirst { task ->
+        task.ext.gameTestStart = System.currentTimeMillis()
+    }
+    doLast { task ->
+        def log = task.gameDirectory.file('logs/latest.log').get().asFile
+        if (log.lastModified() < task.ext.gameTestStart ||
+                !log.readLines('UTF-8').any { it =~ /All [1-9][0-9]* required tests passed/ }) {
+            throw new GradleException("GameTest server did not report a passing test run. Check ${log}")
+        }
+    }
+}
+
 idea {
     module {
         downloadSources = true
