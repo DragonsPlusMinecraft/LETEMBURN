@@ -33,6 +33,7 @@ import ballistix.registers.BallistixBlocks;
 import dev.marblegate.letemburn.LetEmBurn;
 import dev.marblegate.letemburn.common.impulse.ExplosionImpulseBridge.ApplicationResult;
 import dev.marblegate.letemburn.common.impulse.ExplosionImpulseProfile;
+import dev.marblegate.letemburn.common.impulse.ExplosionImpulseProfile.Direction;
 import dev.marblegate.letemburn.gametest.audit.BallistixImpactAudit;
 import dev.marblegate.letemburn.integration.ballistix.BallistixCompatibilityHooks;
 import dev.marblegate.letemburn.integration.ballistix.BallistixImpulseProfiles;
@@ -48,14 +49,55 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.joml.Vector3d;
 import voltaic.api.radiation.RadiationSystem;
 
 @PrefixGameTestTemplate(false)
 public final class BallistixPayloadGameTests {
     private BallistixPayloadGameTests() {}
+
+    @GameTest(templateNamespace = LetEmBurn.MOD_ID, template = "bootstrap", timeoutTicks = 20)
+    public static void nativeBlastProfilesMatchTheirImpulseAndRadius(GameTestHelper helper) {
+        if (BallistixImpulseProfiles.explicitProfileCount() != SubtypeBlast.values().length) {
+            helper.fail("Ballistix impulse profiles no longer match the native blast IDs");
+        }
+        for (SubtypeBlast type : SubtypeBlast.values()) {
+            ExplosionImpulseProfile profile = BallistixImpulseProfiles.resolve(type);
+            Direction expected = switch (type) {
+                case attractive, darkmatter -> Direction.INWARD;
+                case antigravity -> Direction.UPWARD;
+                case incendiary, shrapnel, chemical, anvil, infestive, debilitation, fragmentation, contagious, emp, rejuvination, landmine -> Direction.NONE;
+                default -> Direction.OUTWARD;
+            };
+            if (profile == null || profile.direction() != expected) {
+                helper.fail("Missing or incorrect impulse profile for " + type.id());
+            }
+        }
+
+        BallistixConfig config = BallistixConfig.INSTANCE;
+        double sonic = config.EXPLOSIVE_SONIC_RADIUS.getAsDouble();
+        boolean independentRadii = ModList.get().getModContainerById("ballistix").orElseThrow()
+                .getModInfo().getVersion().compareTo(new DefaultArtifactVersion("1.0.14")) >= 0;
+        assertPulseRadius(helper, SubtypeBlast.sonic, sonic);
+        assertPulseRadius(helper, SubtypeBlast.endothermic,
+                independentRadii ? config.EXPLOSIVE_ENDOTHERMIC_RADIUS.getAsDouble() : sonic);
+        assertPulseRadius(helper, SubtypeBlast.exothermic,
+                independentRadii ? config.EXPLOSIVE_EXOTHERMIC_RADIUS.getAsDouble() : sonic);
+        assertPulseRadius(helper, SubtypeBlast.hypersonic,
+                independentRadii ? config.EXPLOSIVE_HYPERSONIC_RADIUS.getAsDouble() : sonic);
+        helper.succeed();
+    }
+
+    private static void assertPulseRadius(GameTestHelper helper, SubtypeBlast type, double configuredRadius) {
+        ExplosionImpulseProfile profile = BallistixImpulseProfiles.resolve(type);
+        if (profile == null || profile.radius() != 2.0D * configuredRadius) {
+            helper.fail("Unexpected impulse radius for " + type.id() + ": " + profile);
+        }
+    }
 
     @GameTest(templateNamespace = LetEmBurn.MOD_ID, template = "bootstrap", timeoutTicks = 120)
     public static void directCondensiveImpactUsesNativeBlast(GameTestHelper helper) {

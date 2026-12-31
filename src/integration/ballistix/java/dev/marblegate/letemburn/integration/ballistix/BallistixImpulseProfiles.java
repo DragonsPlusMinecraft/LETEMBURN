@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
+import me.fallenbreath.conditionalmixin.api.util.VersionChecker;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,13 +61,10 @@ public final class BallistixImpulseProfiles {
         return DEFINITIONS.size();
     }
 
-    static @Nullable Direction directionOf(IBlast type) {
-        Definition definition = DEFINITIONS.get(type.id());
-        return definition == null ? null : definition.direction();
-    }
-
     private static Map<ResourceLocation, Definition> definitions() {
         Map<ResourceLocation, Definition> profiles = new HashMap<>();
+        boolean sharedSonicRadius = VersionChecker.doesModVersionSatisfyPredicate("ballistix", "(,1.0.14)");
+        Definition sonic = outward(() -> 2.0D * config().EXPLOSIVE_SONIC_RADIUS.getAsDouble());
         put(profiles, SubtypeBlast.obsidian, outward(() -> 2.0D * config().EXPLOSIVE_OBSIDIAN_SIZE.getAsDouble()));
         put(profiles, SubtypeBlast.condensive, outward(() -> 2.0D * config().EXPLOSIVE_CONDENSIVE_SIZE.getAsDouble()));
         put(profiles, SubtypeBlast.attractive, new Definition(Direction.INWARD, () -> 14.0D));
@@ -82,16 +80,18 @@ public final class BallistixImpulseProfiles {
         put(profiles, SubtypeBlast.breaching, outward(() -> 2.0D * config().EXPLOSIVE_BREACHING_SIZE.getAsDouble()));
         // attackEntities doubles its argument; these blast classes pass twice their configured size.
         put(profiles, SubtypeBlast.thermobaric, outward(() -> 4.0D * config().EXPLOSIVE_THERMOBARIC_SIZE.getAsDouble()));
-        put(profiles, SubtypeBlast.sonic, outward(() -> 2.0D * config().EXPLOSIVE_SONIC_RADIUS.getAsDouble()));
+        put(profiles, SubtypeBlast.sonic, sonic);
         put(profiles, SubtypeBlast.antigravity, new Definition(
                 Direction.UPWARD, () -> config().EXPLOSIVE_ANTIGRAVITY_RADIUS.getAsInt()));
         put(profiles, SubtypeBlast.emp, Definition.NONE);
         put(profiles, SubtypeBlast.nuclear, outward(() -> 4.0D * config().EXPLOSIVE_NUCLEAR_SIZE.getAsDouble()));
-        // Ballistix 1.0.11 intentionally or accidentally uses the sonic radius for all four velocity pulses.
-        put(profiles, SubtypeBlast.endothermic, outward(() -> 2.0D * config().EXPLOSIVE_SONIC_RADIUS.getAsDouble()));
-        put(profiles, SubtypeBlast.exothermic, outward(() -> 2.0D * config().EXPLOSIVE_SONIC_RADIUS.getAsDouble()));
+        put(profiles, SubtypeBlast.endothermic, sharedSonicRadius ? sonic
+                : outward(() -> 2.0D * config().EXPLOSIVE_ENDOTHERMIC_RADIUS.getAsDouble()));
+        put(profiles, SubtypeBlast.exothermic, sharedSonicRadius ? sonic
+                : outward(() -> 2.0D * config().EXPLOSIVE_EXOTHERMIC_RADIUS.getAsDouble()));
         put(profiles, SubtypeBlast.ender, outward(() -> 2.0D * config().EXPLOSIVE_ENDER_RADIUS.getAsDouble()));
-        put(profiles, SubtypeBlast.hypersonic, outward(() -> 2.0D * config().EXPLOSIVE_SONIC_RADIUS.getAsDouble()));
+        put(profiles, SubtypeBlast.hypersonic, sharedSonicRadius ? sonic
+                : outward(() -> 2.0D * config().EXPLOSIVE_HYPERSONIC_RADIUS.getAsDouble()));
         put(profiles, SubtypeBlast.rejuvination, Definition.NONE);
         put(profiles, SubtypeBlast.antimatter, outward(() -> 4.0D * config().EXPLOSIVE_ANTIMATTER_RADIUS.getAsDouble()));
         put(profiles, SubtypeBlast.largeantimatter, outward(() -> 4.0D * config().EXPLOSIVE_LARGEANTIMATTER_RADIUS.getAsDouble()));
