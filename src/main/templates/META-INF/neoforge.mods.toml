@@ -32,7 +32,7 @@ ${integration_mixin_blocks}
 [[dependencies."${mod_id}"]]
     modId="sable"
     type="required"
-    versionRange="[${sable_version},3.0.0)"
+    versionRange="${sable_version_range}"
     ordering="AFTER"
     side="BOTH"
 

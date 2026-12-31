@@ -25,12 +25,12 @@ def optionalDependencyCatalog = [
         draconic         : [
                 notation       : "maven.modrinth:draconic-evolution:${draconic_evolution_version}",
                 modId          : 'draconicevolution',
-                versionRange   : "[${draconic_evolution_version},)"
+                versionRange   : draconic_evolution_version_range
         ],
         mekanism         : [
                 notation       : "maven.modrinth:mekanism:${mekanism_version}",
                 modId          : 'mekanism',
-                versionRange   : "[${mekanism_metadata_version},)"
+                versionRange   : mekanism_version_range
         ],
         voltaic          : [
                 notation       : "curse.maven:voltaic-1237904:${voltaic_curse_file}",
@@ -55,27 +55,12 @@ def optionalDependencyCatalog = [
         pneumaticcraft  : [
                 notation       : "curse.maven:pneumaticcraft-repressurized-281849:${pneumaticcraft_curse_file}",
                 modId          : 'pneumaticcraft',
-                versionRange   : "[${pneumaticcraft_version},)"
+                versionRange   : pneumaticcraft_version_range
         ],
         moretnt          : [
                 notation       : "curse.maven:more-fun-tnts-895335:${more_fun_tnts_curse_file}",
                 modId          : 'moretnt',
-                versionRange   : "[${more_fun_tnts_version},)"
-        ],
-        simulated        : [
-                notation       : "dev.simulated_team.simulated:simulated-neoforge-${minecraft_version}:${create_aeronautics_version}",
-                modId          : 'simulated',
-                versionRange   : "[${create_aeronautics_version},)"
-        ],
-        aeronautics      : [
-                notation       : "dev.eriksonn.aeronautics:aeronautics-neoforge-${minecraft_version}:${create_aeronautics_version}",
-                modId          : 'aeronautics',
-                versionRange   : "[${create_aeronautics_version},)"
-        ],
-        offroad          : [
-                notation       : "dev.ryanhcode.offroad:offroad-neoforge-${minecraft_version}:${create_aeronautics_version}",
-                modId          : 'offroad',
-                versionRange   : "[${create_aeronautics_version},)"
+                versionRange   : more_fun_tnts_version_range
         ]
 ]
 
@@ -107,6 +92,9 @@ def integrations = [
 ]
 
 def aviationRuntimes = ['simulated', 'aeronautics', 'offroad'] as Set
+aviationRuntimes.each { name ->
+    optionalDependencyCatalog[name] = [modId: name, versionRange: create_aeronautics_version_range]
+}
 
 def supportedCompatRuntimes = (integrations.keySet() + aviationRuntimes) as Set
 def compatRuntimeSelection = providers.gradleProperty('compat_runtime').getOrElse('full')
@@ -318,17 +306,9 @@ integrations.each { name, ignored ->
     }
 }
 
-aviationRuntimes.each { name ->
-    def optionalRuntime = configurations.create("${name}LocalRuntime") {
-        canBeConsumed = false
-        canBeResolved = false
-    }
-    if (enabledCompatRuntimes.contains(name)
-            || (name == 'simulated' && enabledCompatRuntimes.intersect(['aeronautics', 'offroad']))) {
-        configurations.named('runtimeClasspath') {
-            extendsFrom optionalRuntime
-        }
-    }
+def enabledAviation = enabledCompatRuntimes.intersect(aviationRuntimes)
+if (!enabledAviation.isEmpty()) {
+    enabledAviation.add('simulated')
 }
 
 repositories {
@@ -367,8 +347,17 @@ dependencies {
 
     localImplementation("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}")
 
-    aviationRuntimes.each { name ->
-        add("${name}LocalRuntime", optionalDependencyCatalog[name].notation) { transitive = false }
+    def aviationBundle = "maven.modrinth:create-aeronautics:${create_aeronautics_version}+mc${minecraft_version}"
+    if (enabledAviation == aviationRuntimes) {
+        localRuntime(aviationBundle) { transitive = false }
+    } else if (!enabledAviation.isEmpty()) {
+        def bundle = configurations.detachedConfiguration(dependencies.create(aviationBundle))
+        def modules = tasks.register('extractAviationModules', Sync) {
+            from(zipTree(bundle.elements.map { it.first().asFile }))
+            include enabledAviation.collect { "META-INF/jarjar/*.${it}-neoforge-*.jar" }
+            into layout.buildDirectory.dir("aviationModules/${enabledAviation.toList().sort().join('-')}")
+        }
+        localRuntime(files(modules).asFileTree)
     }
 
     integrations.each { name, integration ->
@@ -414,7 +403,7 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_authors                : mod_authors,
             mod_description            : mod_description,
             mod_github                 : mod_github,
-            sable_version              : sable_version,
+            sable_version_range        : sable_version_range,
             create_version_production  : create_version_production,
             integration_mixin_blocks   : integrationMixinBlocks,
             optional_dependency_blocks : optionalDependencyBlocks
