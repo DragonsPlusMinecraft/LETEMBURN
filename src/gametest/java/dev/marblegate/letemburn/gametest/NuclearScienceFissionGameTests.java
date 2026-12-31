@@ -33,6 +33,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.RandomSource;
@@ -42,6 +43,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.CommonLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -50,11 +53,10 @@ import nuclearscience.common.tile.reactor.fission.TileFissionReactorCore;
 import nuclearscience.common.tile.reactor.fission.TileMeltedReactor;
 import nuclearscience.registers.NuclearScienceBlocks;
 import nuclearscience.registers.NuclearScienceItems;
+import nuclearscience.registers.NuclearScienceTiles;
 import org.joml.Vector3d;
+import voltaic.api.inventory.IndexedSidedInvWrapper;
 import voltaic.api.radiation.RadiationSystem;
-import voltaic.prefab.tile.components.IComponentType;
-import voltaic.prefab.tile.components.type.ComponentInventory;
-import voltaic.prefab.tile.components.type.ComponentTickable;
 
 @PrefixGameTestTemplate(false)
 public final class NuclearScienceFissionGameTests {
@@ -86,14 +88,14 @@ public final class NuclearScienceFissionGameTests {
         float initialHealth = target.getHealth();
 
         NuclearFissionProjectionAudit.beginCapture();
-        core.temperature.setValue(1000.0D);
-        ComponentTickable manualTick = core.requireComponent(IComponentType.Tickable);
+        // Stay above the heat damage threshold but below steam production, which consumes the seeded sound roll.
+        core.temperature.setValue(300.0D);
         helper.getLevel().random.setSeed(findSoundSeed());
         ServerLevelData levelData = (ServerLevelData) core.getLevel().getLevelData();
         long originalGameTime = levelData.getGameTime();
         levelData.setGameTime(originalGameTime + Math.floorMod(-originalGameTime, 10L));
         try {
-            manualTick.tickServer(helper.getLevel());
+            tickReactor(core);
         } finally {
             levelData.setGameTime(originalGameTime);
         }
@@ -140,14 +142,13 @@ public final class NuclearScienceFissionGameTests {
 
         NuclearFissionProjectionAudit.beginCapture();
         keepOverheated(core);
-        ComponentTickable manualTick = core.requireComponent(IComponentType.Tickable);
         AtomicReference<RigidBodyHandle> nearbyBody = new AtomicReference<>();
         AtomicReference<Vec3> expectedTriggerCenter = new AtomicReference<>();
         AtomicReference<BlockPos> preparedWater = new AtomicReference<>();
 
         helper.startSequence()
                 .thenWaitUntil(() -> advanceToPreMeltdownTick(
-                        helper, core, manualTick, reactorHandle, reactorSubLevel))
+                        helper, core, reactorHandle, reactorSubLevel))
                 .thenExecute(() -> {
                     int internalStoneBlocks = countInternalStoneBlocks(reactorSubLevel);
                     if (internalStoneBlocks != 8) {
@@ -173,7 +174,7 @@ public final class NuclearScienceFissionGameTests {
                                             .add(7.0D, 0.0D, 0.0D),
                             NuclearScienceFissionGameTests::placeObsidianTarget);
                     nearbyBody.set(physicsSystem.getPhysicsHandle(impulseTarget));
-                    keepOverheatedAndSuspended(core, manualTick, reactorHandle, reactorSubLevel);
+                    keepOverheatedAndSuspended(core, reactorHandle, reactorSubLevel);
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
@@ -280,16 +281,28 @@ public final class NuclearScienceFissionGameTests {
     }
 
     private static void installMinimumFuel(GameTestHelper helper, TileFissionReactorCore core) {
-        ComponentInventory inventory = core.requireComponent(IComponentType.Inventory);
-        inventory.setItem(0, new ItemStack(NuclearScienceItems.ITEM_FUELLEUO2.get()));
+        if (!(core.getItemHandlerCapability(Direction.UP) instanceof IndexedSidedInvWrapper input)) {
+            helper.fail("Missing Nuclear Science fission reactor input");
+            return;
+        }
+        input.inv.setItem(0, new ItemStack(NuclearScienceItems.ITEM_FUELLEUO2.get()));
         if (core.fuelCount.getValue() <= 0) {
             helper.fail("Native Nuclear Science fuel inventory did not arm the fission reactor");
         }
     }
 
+    private static void tickReactor(TileFissionReactorCore core) {
+        BlockState state = core.getBlockState();
+        BlockEntityTicker<TileFissionReactorCore> ticker = state.getTicker(
+                core.getLevel(), NuclearScienceTiles.TILE_REACTORCORE.get());
+        if (ticker == null) {
+            throw new IllegalStateException("Missing Nuclear Science fission reactor ticker");
+        }
+        ticker.tick(core.getLevel(), core.getBlockPos(), state, core);
+    }
+
     private static void keepOverheatedAndSuspended(
             TileFissionReactorCore core,
-            ComponentTickable manualTick,
             RigidBodyHandle handle,
             ServerSubLevel subLevel) {
         if (core.isRemoved()) {
@@ -297,19 +310,18 @@ public final class NuclearScienceFissionGameTests {
         }
         keepOverheated(core);
         LetEmBurnGameTests.maintainVelocity(handle, subLevel, new Vector3d());
-        manualTick.tickServer(subLevel.getLevel());
+        tickReactor(core);
     }
 
     private static void advanceToPreMeltdownTick(
             GameTestHelper helper,
             TileFissionReactorCore core,
-            ComponentTickable manualTick,
             RigidBodyHandle handle,
             ServerSubLevel subLevel) {
         NuclearFissionReactorAccess access = (NuclearFissionReactorAccess) core;
         int before = access.letemburn$getTicksOverheating();
         if (before < 200) {
-            keepOverheatedAndSuspended(core, manualTick, handle, subLevel);
+            keepOverheatedAndSuspended(core, handle, subLevel);
         }
         int after = access.letemburn$getTicksOverheating();
         if (after > 200 || core.isRemoved()) {
