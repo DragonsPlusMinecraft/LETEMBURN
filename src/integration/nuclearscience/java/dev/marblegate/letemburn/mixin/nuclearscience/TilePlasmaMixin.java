@@ -31,7 +31,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import voltaic.prefab.tile.components.type.ComponentTickable;
 
 @Restriction(require = {
         @Condition("sable"),
@@ -39,7 +38,7 @@ import voltaic.prefab.tile.components.type.ComponentTickable;
 @Mixin(value = TilePlasma.class, remap = false)
 public abstract class TilePlasmaMixin {
     @Inject(method = "tickServer", at = @At("HEAD"))
-    private void letemburn$findSubLevelEscape(ComponentTickable tickable, CallbackInfo ci) {
+    private void letemburn$findSubLevelEscape(CallbackInfo ci) {
         NuclearPlasmaProjection.observeNativeTickStart((TilePlasma) (Object) this);
     }
 

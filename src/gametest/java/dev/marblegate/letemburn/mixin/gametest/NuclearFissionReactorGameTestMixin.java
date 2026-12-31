@@ -32,21 +32,15 @@ import net.minecraft.world.level.Level;
 import nuclearscience.common.tile.reactor.fission.TileFissionReactorCore;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import voltaic.prefab.tile.components.type.ComponentTickable;
 
 @Restriction(require = @Condition("nuclearscience"))
 @Mixin(value = TileFissionReactorCore.class, remap = false)
 public abstract class NuclearFissionReactorGameTestMixin implements NuclearFissionReactorAccess {
     @Shadow
     private int ticksOverheating;
-
-    @Override
-    @Invoker("tickServer")
-    public abstract void letemburn$invokeTickServer(ComponentTickable tickable);
 
     @Override
     public int letemburn$getTicksOverheating() {

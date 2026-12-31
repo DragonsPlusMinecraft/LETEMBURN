@@ -40,19 +40,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
         @Condition("nuclearscience") })
 @Mixin(value = TileFissionReactorCore.class, remap = false)
 public abstract class TileFissionReactorCoreMixin {
-    @ModifyArg(method = "tickServer", at = @At(value = "INVOKE", target = "Lvoltaic/api/radiation/SimpleRadiationSource;<init>(DDIZILnet/minecraft/core/BlockPos;ZZ)V"), index = 5)
+    @ModifyArg(method = { "addRadiationSource", "tickServer" }, at = @At(value = "INVOKE", target = "Lvoltaic/api/radiation/SimpleRadiationSource;<init>(DDIZILnet/minecraft/core/BlockPos;ZZ)V"), index = 5)
     private BlockPos letemburn$projectRadiationPosition(BlockPos original) {
         return NuclearFissionProjection.projectRadiationPosition(
                 (TileFissionReactorCore) (Object) this, original);
     }
 
-    @ModifyArg(method = "tickServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"), index = 1)
+    @ModifyArg(method = { "operateReactor", "tickServer" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"), index = 1)
     private BlockPos letemburn$projectReactorSound(BlockPos original) {
         return NuclearFissionProjection.projectSoundPosition(
                 (TileFissionReactorCore) (Object) this, original);
     }
 
-    @ModifyArg(method = "tickServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/AABB;ofSize(Lnet/minecraft/world/phys/Vec3;DDD)Lnet/minecraft/world/phys/AABB;"), index = 0)
+    @ModifyArg(method = { "tryBoilEntities", "tickServer" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/AABB;ofSize(Lnet/minecraft/world/phys/Vec3;DDD)Lnet/minecraft/world/phys/AABB;"), index = 0)
     private Vec3 letemburn$projectExternalHeatQuery(Vec3 original) {
         return NuclearFissionProjection.projectHeatPosition(
                 (TileFissionReactorCore) (Object) this, original);

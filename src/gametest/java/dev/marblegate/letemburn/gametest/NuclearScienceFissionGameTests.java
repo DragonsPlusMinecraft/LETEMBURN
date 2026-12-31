@@ -87,13 +87,16 @@ public final class NuclearScienceFissionGameTests {
 
         NuclearFissionProjectionAudit.beginCapture();
         core.temperature.setValue(1000.0D);
-        ComponentTickable manualTick = new ComponentTickable(core);
+        ComponentTickable manualTick = core.requireComponent(IComponentType.Tickable);
         helper.getLevel().random.setSeed(findSoundSeed());
         ServerLevelData levelData = (ServerLevelData) core.getLevel().getLevelData();
         long originalGameTime = levelData.getGameTime();
         levelData.setGameTime(originalGameTime + Math.floorMod(-originalGameTime, 10L));
-        ((NuclearFissionReactorAccess) core).letemburn$invokeTickServer(manualTick);
-        levelData.setGameTime(originalGameTime);
+        try {
+            manualTick.tickServer(helper.getLevel());
+        } finally {
+            levelData.setGameTime(originalGameTime);
+        }
         boolean aliveAfterHeatQuery = target.isAlive();
         float healthAfterHeatQuery = target.getHealth();
         target.discard();
@@ -137,7 +140,7 @@ public final class NuclearScienceFissionGameTests {
 
         NuclearFissionProjectionAudit.beginCapture();
         keepOverheated(core);
-        ComponentTickable manualTick = new ComponentTickable(core);
+        ComponentTickable manualTick = core.requireComponent(IComponentType.Tickable);
         AtomicReference<RigidBodyHandle> nearbyBody = new AtomicReference<>();
         AtomicReference<Vec3> expectedTriggerCenter = new AtomicReference<>();
         AtomicReference<BlockPos> preparedWater = new AtomicReference<>();
@@ -277,7 +280,7 @@ public final class NuclearScienceFissionGameTests {
     }
 
     private static void installMinimumFuel(GameTestHelper helper, TileFissionReactorCore core) {
-        ComponentInventory inventory = (ComponentInventory) core.getComponent(IComponentType.Inventory);
+        ComponentInventory inventory = core.requireComponent(IComponentType.Inventory);
         inventory.setItem(0, new ItemStack(NuclearScienceItems.ITEM_FUELLEUO2.get()));
         if (core.fuelCount.getValue() <= 0) {
             helper.fail("Native Nuclear Science fuel inventory did not arm the fission reactor");
@@ -294,7 +297,7 @@ public final class NuclearScienceFissionGameTests {
         }
         keepOverheated(core);
         LetEmBurnGameTests.maintainVelocity(handle, subLevel, new Vector3d());
-        ((NuclearFissionReactorAccess) core).letemburn$invokeTickServer(manualTick);
+        manualTick.tickServer(subLevel.getLevel());
     }
 
     private static void advanceToPreMeltdownTick(

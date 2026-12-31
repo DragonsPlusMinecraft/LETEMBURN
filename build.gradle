@@ -25,57 +25,57 @@ def optionalDependencyCatalog = [
         draconic         : [
                 notation       : "maven.modrinth:draconic-evolution:${draconic_evolution_version}",
                 modId          : 'draconicevolution',
-                metadataVersion: draconic_evolution_version
+                versionRange   : "[${draconic_evolution_version},)"
         ],
         mekanism         : [
                 notation       : "maven.modrinth:mekanism:${mekanism_version}",
                 modId          : 'mekanism',
-                metadataVersion: mekanism_metadata_version
+                versionRange   : "[${mekanism_metadata_version},)"
         ],
         voltaic          : [
                 notation       : "curse.maven:voltaic-1237904:${voltaic_curse_file}",
                 modId          : 'voltaic',
-                metadataVersion: voltaic_version
+                versionRange   : voltaic_version_range
         ],
         electrodynamics  : [
                 notation       : "curse.maven:electrodynamics-316867:${electrodynamics_curse_file}",
                 modId          : 'electrodynamics',
-                metadataVersion: electrodynamics_version
+                versionRange   : electrodynamics_version_range
         ],
         nuclearscience   : [
                 notation       : "curse.maven:nuclear-science-318646:${nuclear_science_curse_file}",
                 modId          : 'nuclearscience',
-                metadataVersion: nuclear_science_version
+                versionRange   : nuclear_science_version_range
         ],
         ballistix        : [
                 notation       : "curse.maven:ballistix-443915:${ballistix_curse_file}",
                 modId          : 'ballistix',
-                metadataVersion: ballistix_version
+                versionRange   : ballistix_version_range
         ],
         pneumaticcraft  : [
                 notation       : "curse.maven:pneumaticcraft-repressurized-281849:${pneumaticcraft_curse_file}",
                 modId          : 'pneumaticcraft',
-                metadataVersion: pneumaticcraft_version
+                versionRange   : "[${pneumaticcraft_version},)"
         ],
         moretnt          : [
                 notation       : "curse.maven:more-fun-tnts-895335:${more_fun_tnts_curse_file}",
                 modId          : 'moretnt',
-                metadataVersion: more_fun_tnts_version
+                versionRange   : "[${more_fun_tnts_version},)"
         ],
         simulated        : [
                 notation       : "dev.simulated_team.simulated:simulated-neoforge-${minecraft_version}:${create_aeronautics_version}",
                 modId          : 'simulated',
-                metadataVersion: create_aeronautics_version
+                versionRange   : "[${create_aeronautics_version},)"
         ],
         aeronautics      : [
                 notation       : "dev.eriksonn.aeronautics:aeronautics-neoforge-${minecraft_version}:${create_aeronautics_version}",
                 modId          : 'aeronautics',
-                metadataVersion: create_aeronautics_version
+                versionRange   : "[${create_aeronautics_version},)"
         ],
         offroad          : [
                 notation       : "dev.ryanhcode.offroad:offroad-neoforge-${minecraft_version}:${create_aeronautics_version}",
                 modId          : 'offroad',
-                metadataVersion: create_aeronautics_version
+                versionRange   : "[${create_aeronautics_version},)"
         ]
 ]
 
@@ -386,14 +386,14 @@ def integrationMixinBlocks = integrations.values()
         .collect { integration -> "[[mixins]]\nconfig=\"${integration.mixinConfig}\"" }
         .join('\n\n')
 def optionalDependencyBlocks = optionalDependencyCatalog.values()
-        .findAll { dependency -> dependency.modId && dependency.metadataVersion }
+        .findAll { dependency -> dependency.modId }
         .unique { dependency -> dependency.modId }
         .collect { dependency ->
             [
                     "[[dependencies.\"${mod_id}\"]]",
                     "    modId=\"${dependency.modId}\"",
                     '    type="optional"',
-                    "    versionRange=\"[${dependency.metadataVersion},)\"",
+                    "    versionRange=\"${dependency.versionRange}\"",
                     '    ordering="AFTER"',
                     '    side="BOTH"'
             ].join('\n')

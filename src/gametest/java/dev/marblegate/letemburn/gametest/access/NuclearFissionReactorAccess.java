@@ -18,10 +18,6 @@
 
 package dev.marblegate.letemburn.gametest.access;
 
-import voltaic.prefab.tile.components.type.ComponentTickable;
-
 public interface NuclearFissionReactorAccess {
-    void letemburn$invokeTickServer(ComponentTickable tickable);
-
     int letemburn$getTicksOverheating();
 }

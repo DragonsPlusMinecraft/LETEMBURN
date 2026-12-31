@@ -157,7 +157,11 @@ public final class NuclearFissionProjection {
         Execution execution = new Execution(core, projection, snapshot, marker);
         ACTIVE.set(execution);
         try {
-            core.meltdown();
+            if (core instanceof LegacyCore legacy) {
+                legacy.meltdown();
+            } else {
+                core.meltdown(projection.level());
+            }
             if (!marker.nativeEffectStarted()) {
                 throw new IllegalStateException("Native fission meltdown completed without starting an effect");
             }
@@ -201,6 +205,10 @@ public final class NuclearFissionProjection {
             return null;
         }
         return Sable.HELPER.projectOutOfSubLevel(serverLevel, localPosition);
+    }
+
+    public interface LegacyCore {
+        void meltdown();
     }
 
     private record Projection(

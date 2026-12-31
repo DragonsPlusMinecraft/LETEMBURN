@@ -44,12 +44,13 @@ class NuclearFissionProjectionOwnershipTest {
     @Test
     void nativeFissionCoreRetainsItsRadiationAndMeltdownCallSites() throws IOException {
         ClassNode nativeCore = readClass(FISSION_CORE);
-        MethodNode tickServer = method(nativeCore, "tickServer");
+        MethodNode radiation = method(nativeCore, "addRadiationSource");
+        MethodNode temperature = method(nativeCore, "updateReactorTemperature");
         MethodNode meltdown = method(nativeCore, "meltdown");
 
-        assertEquals(1, countMethodCalls(tickServer, RADIATION_SYSTEM, "addRadiationSource"));
-        assertEquals(1, countAllocations(tickServer, RADIATION_SOURCE));
-        assertEquals(1, countMethodCalls(tickServer, FISSION_CORE, "meltdown"));
+        assertEquals(1, countMethodCalls(radiation, RADIATION_SYSTEM, "addRadiationSource"));
+        assertEquals(1, countAllocations(radiation, RADIATION_SOURCE));
+        assertEquals(1, countMethodCalls(temperature, FISSION_CORE, "meltdown"));
         assertEquals(1, countMethodCalls(meltdown, LEVEL, "explode"));
         assertEquals(1, countAllocations(meltdown, EXPLOSION));
     }
